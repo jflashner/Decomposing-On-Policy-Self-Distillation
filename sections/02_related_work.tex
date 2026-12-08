@@ -1,21 +1,2 @@
 \section{Related Work}
 \label{sec:related}
-
-\paragraph{On-policy distillation and self-distillation.}
-On-policy distillation~\citep{agarwal2024onpolicy,lu2025onpolicy} mitigates exposure bias by matching a student's token distributions to a teacher along student-generated rollouts.
-Self-distillation removes the stronger external teacher by conditioning a frozen or EMA copy of the student on privileged information such as execution feedback, demonstrations, or reference solutions, as in SDPO~\citep{hubotter2026sdpo}, SDFT~\citep{shenfeld2026sdft}, and OPSD~\citep{zhao2026selfdistilled}.
-While these methods offer denser token-level credit assignment than outcome-only RLVR~\citep{shao2024deepseekmath,yu2025dapo,liu2025understanding}, several recent studies combine self-distillation with verifiable RL rewards to maintain stability~\citep{yang2026rlsd,li2026srpo}.
-In contrast, we study standalone Thought-On OPSD without RLVR rewards or verifiers, focusing on the exact mechanics of per-entry KL capping~\citep{zhao2026selfdistilled} and behavioral resets.
-
-\paragraph{Privileged-teacher behavioral shifts, repulsion, and contrastive teachers.}
-Conditioning a self-teacher on a complete solution shifts not only factual knowledge but also stylistic and epistemic behavior---suppressing hesitation, checking, and exploration~\citep{kim2026degrade,harne2026privileged}.
-AntiSD~\citep{shen2026antisd} and Rebellious Student~\citep{kim2026rebellious} reverse the sign of the distillation objective to promote exploration alongside RLVR, while RLCSD~\citep{pan2026rlcsd} and CEPO~\citep{heakl2026cepo} contrast correct- and incorrect-solution teachers with GRPO stabilization.
-Most closely related to our work, \citet{baumann2026repulsive} isolate attractive, repulsive, and contrastive reverse-KL self-distillation without GRPO, showing empirically that attraction induces concise overconfidence whereas repulsion expands thinking length and reactivates dormant reasoning priors before destabilizing.
-Our work is complementary and goes deeper along three axes:
-(i)~we analyze \emph{forward-KL} Thought-On OPSD and prove mathematically that per-entry KL capping already operates via hidden gradient sign-reversal on dominant teacher spikes while remaining blind to low-mass epistemic openers;
-(ii)~we decompose the resulting LoRA weight updates into two strictly orthogonal behavioral subspaces ($\Wcap$ vs.\ $\Wbeh$) governed by a predictive hazard--revision trade-off law; and
-(iii)~we show via zero-solution strategy-card experiments that standard capped OPSD achieves nearly its entire accuracy gain without reading ground-truth solutions, pinpointing where true solutions uniquely contribute.
-
-\paragraph{Low-rank structure and subspace surgery in reasoning adaptation.}
-LoRA~\citep{hu2022lora} constrains parameter updates to low-rank matrices, yet training at standard rank ($r=64$) mixes persistent reasoning directions with high-rank late-layer drift.
-Inspired by contrastive decoding plausibility constraints~\citep{li2023contrastive} and spectral editing of fine-tuned adapters, we show via exact canonical QR-SVD that useful Thought-On OPSD adaptation concentrates in just the top-2 singular modes per module, while late-training stall collapse localizes to a 4-dimensional late-layer (\texttt{L24--27}) fade subspace across both \texttt{Qwen3-1.7B} and \texttt{Qwen3-4B}.

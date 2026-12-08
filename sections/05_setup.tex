@@ -1,16 +1,2 @@
 \section{Experimental Setup}
 \label{sec:setup}
-
-\paragraph{Models and training.}
-Our primary study uses \texttt{Qwen3-1.7B}~\citep{yang2025qwen3} in native thinking mode, with cross-scale verification on \texttt{Qwen3-4B}.
-Unless noted otherwise, all runs train unmerged rank-$64$ LoRA adapters ($\alpha = 128$, zero dropout) on all attention and MLP projections (\texttt{q/k/v/o/gate/up/down\_proj}) using AdamW~\citep{loshchilov2019adamw} ($\text{lr} \in [5\times 10^{-6}, 1.2\times 10^{-5}]$, linear decay, gradient clip $0.1\text{--}0.2$, seed $42$).
-At each update step, vLLM~\citep{kwon2023efficient} rolls out $32$ on-policy student trajectories of up to $1{,}024$ thinking tokens ($T = 1.1$, $\text{top-}p = 0.95$) from the OpenThoughts-Math filtered 15k dataset~\citep{zhao2026selfdistilled}; the frozen base weights rescore each trajectory under student prompt $x$, solution-conditioned teacher $(x, y^\star)$, and---when applicable---in-batch mismatched solution $(x, y_{\mathrm{dummy}})$ or answer-free strategy card $(x, g(x))$.
-No verifiable outcome rewards, RLVR rollouts, or external judges are used during training.
-
-\paragraph{Evaluation protocol and behavioral decomposition.}
-We evaluate every checkpoint on the $29$ screened AIME~2024/2025 competition math problems~\citep{aime24,aime25} across $16$ independent rollouts per problem ($N = 464$ trajectories per seed; $N = 928$ for 2-seed pooled references) at the full $32{,}768$-token thinking budget ($T = 0.6$, $\text{top-}p = 0.95$, thinking enabled, evaluation seed \texttt{20261025}).
-Every trajectory is scored with exact symbolic math equivalence and decomposed into the four accounting quantities of \Cref{eq:accounting}---stalls ($S$), first-candidate accuracy (\firstcand{}), retention (\keptrate{}), and self-correction (\fixrate{})---together with degenerate loop rate and token-level logit shifts on held-out real-AIME prefixes (epistemic doubt shift $d_{\mathrm{dbt}}$, period/closure shift $d_{\mathrm{per}}/d_{\mathrm{box}}$, and late-stopping shift $\mathrm{lat}_s$).
-
-\paragraph{Statistical testing.}
-All accuracy differences $\Delta$ vs.\ untrained base ($3$-draw pooled baseline, $46.9\%$) and vs.\ $2$-seed pooled \bmqb{}~25 ($56.5\%$) report problem-clustered $10{,}000$-resample paired bootstrap $95\%$ confidence intervals, alongside exact Shapley attributions across $(S, \firstcand{}, \keptrate{}, \fixrate{})$.
-Full hyperparameters and template prompts are documented in \Cref{app:details}.

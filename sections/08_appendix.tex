@@ -1,35 +1,8 @@
 \section{Proofs of Theoretical Results}
 \label{app:proofs}
 
-\subsection{Proof of \Cref{prop:telescoping}}
-At temperature $T = 1$ (general $T > 0$ rescales every logit gradient identically by $1/T$), write $s(v) = \frac{\exp(z_v)}{Z}$ with $Z = \sum_u \exp(z_u)$, so $\frac{\partial \log s(u)}{\partial z_v} = \mathbf{1}[u = v] - s(v)$.
-Since $\ell(u) = q(u)\log q(u) - q(u)\log s(u)$, for any constant-cutoff indicator $B = \{u : \ell(u) \le c\}$ (almost everywhere away from the measure-zero boundary $\ell(u) = c$),
-\begin{align*}
-  \frac{\partial \mathcal{L}_{\mathrm{cap}}}{\partial z_v}
-  &= \sum_{u \in B} \frac{\partial \ell(u)}{\partial z_v}
-   = -\sum_{u \in B} q(u)\bigl(\mathbf{1}[u = v] - s(v)\bigr) \\
-  &= \left(\sum_{u \in B} q(u)\right) s(v) - q(v)\mathbf{1}[v \in B]
-   = Q_B\, s(v) - q(v)\mathbf{1}[v \in B].
-\end{align*}
-Setting $B = \mathcal{V}$ ($Q_B = 1$) recovers $\mathbf{g}_{\mathrm{KL}}(v) = s(v) - q(v)$, and replacing $(q, B, Q_B)$ by $(q', B', Q'_{B'})$ yields $\mathbf{g}_{\mathrm{bmqb}}(v) = Q'_{B'}s(v) - q'(v)\mathbf{1}[v \in B']$.
-Subtracting $\mathbf{g}_{\mathrm{KL}}$ from $\mathbf{g}_{\mathrm{cap}}$ gives $\Delta\mathbf{g}_{\mathrm{cap}}(v) = (Q_B - 1)s(v) + q(v)(1 - \mathbf{1}[v \in B]) = q(v)\mathbf{1}[v \in B^c] - (1 - Q_B)s(v)$, and $\Delta\mathbf{g}_{\mathrm{beh}} = \mathbf{g}_{\mathrm{bmqb}} - \mathbf{g}_{\mathrm{cap}}$ telescopes identically.
-For any $v \in B^c$, $\mathbf{1}[v \in B] = 0$, leaving $\mathbf{g}_{\mathrm{cap}}(v) = +Q_B\,s(v) > 0$. \hfill $\square$
-
-\subsection{Proof of \Cref{lem:epistemic-blindness}}
-If $q(v) < s(v)$ with $q(v) \ge 0$, then $\log(q(v)/s(v)) < 0$ (or $0 \log 0 = 0$ if $q(v) = 0$), hence $\ell(v) = q(v)\log(q(v)/s(v)) \le 0 < c$ for any $c > 0$, so $v \in B$ identically.
-By \Cref{eq:grad-cap}, $\mathbf{g}_{\mathrm{cap}}(v) = Q_B\,s(v) - q(v)$, which is strictly positive whenever $q(v) < Q_B\,s(v)$.
-Under behavioral marginal reset with $q'(v) = s(v)$, $\ell'(v) = s(v)\log 1 = 0 < c$, so $v \in B'$ and $\mathbf{g}_{\mathrm{bmqb}}(v) = Q'_{B'}s(v) - s(v) = -(1 - Q'_{B'})s(v) < 0$ whenever at least one vocabulary token is clamped ($Q'_{B'} < 1$). \hfill $\square$
-
-\subsection{Proof of \Cref{prop:skill-inversion}}
-Substituting $q_g(v) = \rho\,s(v)$ ($\rho > 1$) into $\ell(v) = q_g(v)\log(q_g(v)/s(v)) = q_g(v)\log\rho$ shows $\ell(v) > c \iff q_g(v) > c / \log\rho$.
-When this holds, $v \in B^c$ and by \Cref{prop:telescoping} the logit gradient becomes $+Q_B\,s(v) > 0$, pushing $s(v)$ down rather than toward $q_g(v)$. \hfill $\square$
-
 \section{Experimental Details and Hyperparameters}
 \label{app:details}
 
-\todo{Include exact student/teacher prompt templates, the 8 domain strategy cards used in zero-solution experiments (\texttt{11e}/\texttt{11f}/\texttt{12e}), LoRA/vLLM hyperparameters, and the exact $29$-problem screened AIME~2024/2025 list.}
-
 \section{Extended Subspace Audits and Multi-Stage Results}
 \label{app:additional}
-
-\todo{Include full token-level real-AIME logit shift audit tables ($d_{\mathrm{dbt}}, d_{\mathrm{per}}, d_{\mathrm{box}}, \mathrm{efW\_db}, \mathrm{efR\_db}, \mathrm{lat}_s$), full Stage~9--12 ablation tables (including dose curves for \texttt{10k}/\texttt{10d}/\texttt{10m}/\texttt{10n} and zero-solution \texttt{11i}/\texttt{12c}/\texttt{12d}/\texttt{12e}), and complete Stage~13 causal prefix-error results.}
