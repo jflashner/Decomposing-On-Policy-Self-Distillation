@@ -1,0 +1,75 @@
+\section{Subspace Factorization, Rank-2 Denoising, and Cap-Free Objectives}
+\label{sec:methods}
+
+Guided by \Cref{sec:theory}, we now move from token-level gradients to parameter space: we factorize LoRA weight updates into orthogonal \CapOp{} and \BehOp{} subspaces (\Cref{subsec:gram-schmidt}), isolate a strict rank-2 reasoning bottleneck and late-layer fade subspace (\Cref{subsec:rank2}), and formulate cap-free, word-list-free objectives (\Cref{subsec:capfree}).
+
+\subsection{Global Gram--Schmidt Factorization and the Bivariate Hazard--Revision Law}
+\label{subsec:gram-schmidt}
+
+Let $\Delta\theta = \{\Delta W_\ell\}_{\ell=1}^M$ denote the collection of LoRA updates $\Delta W_\ell = \frac{\alpha}{r} B_\ell A_\ell$ across all adapted attention and MLP projections, equipped with the global Frobenius inner product $\langle U, V \rangle_F = \sum_{\ell=1}^M \operatorname{tr}(U_\ell^\top V_\ell)$ and norm $\|U\|_F = \sqrt{\langle U, U \rangle_F}$.
+Taking the cap-only checkpoint as the reference anti-closure operator $\Wcap = \Delta\theta_{\mathrm{zhaoon25}}$, we decompose the coupled \bmqb{}~25 update via global Gram--Schmidt:
+\begin{align}
+  \Delta\theta_{\mathrm{bmqb25}}
+  &= \acap^\star\, \Wcap + \Wbeh, \nonumber\\
+  \acap^\star &= \frac{\langle \Delta\theta_{\mathrm{bmqb25}},\, \Wcap \rangle_F}{\|\Wcap\|_F^2},
+  \label{eq:gram-schmidt}
+\end{align}
+so that $\langle \Wcap, \Wbeh \rangle_F = 0$ identically (numerically $-5.73 \times 10^{-9}$).
+Any arbitrary adapter $\Delta\theta$ can then be projected onto this orthogonal behavioral basis via two scalar coordinates:
+\begin{equation}
+  \acap(\Delta\theta) = \frac{\langle \Delta\theta, \Wcap \rangle_F}{\|\Wcap\|_F^2},
+  \quad
+  \bbeh(\Delta\theta) = \frac{\langle \Delta\theta, \Wbeh \rangle_F}{\|\Wbeh\|_F^2}.
+  \label{eq:coords}
+\end{equation}
+In \Cref{subsec:q1}, we show that $\Wcap$ accounts for $43.0\%$ of $\Delta\theta_{\mathrm{bmqb25}}$'s Frobenius energy while $\Wbeh$ accounts for $57.0\%$, that their real-AIME logit shifts are completely disjoint (anti-closure vs.\ pure epistemic self-questioning), and that $(\acap, \bbeh)$ governs a predictive bivariate response surface over $\log S$, \firstcand{}, and \fixrate{}.
+
+\subsection{Strict Rank-2 Denoising and Late-Layer Fade Removal}
+\label{subsec:rank2}
+
+For each LoRA module $\Delta W_\ell = s B_\ell A_\ell$, thin QR decompositions $B_\ell = Q_B R_B$ and $A_\ell^\top = Q_A R_A$ yield the exact canonical SVD $\Delta W_\ell = U_\ell \Sigma_\ell V_\ell^\top$ in milliseconds without materializing dense matrices.
+Comparing step-25 and step-60 checkpoints reveals that late-training stall collapse concentrates in the top-4 singular directions of the late-stage difference $D_\ell = \Delta W_\ell^{(60)} - \Delta W_\ell^{(25)}$ specifically in the final four transformer blocks ($\ell \in \texttt{L24--27}$), which we denote $\fadefour{}$.
+We define the \emph{fade-cleaned canonical rank-$k$ operator} $\mathcal{P}_{k,\mathrm{fade}}(\Delta W_\ell)$ by:
+\begin{enumerate}[leftmargin=*,itemsep=1.5pt,topsep=2pt]
+  \item Projecting out the top-4 left and right singular subspaces of $D_\ell$ on layers $\ell \ge 24$ (leaving $\texttt{L0--23}$ untouched to avoid removing early semantic structure), and
+  \item Truncating every module's canonical SVD to its top-$k$ singular modes ($k = 2$ unless ablated), re-packing into standard rank-64 LoRA factors for zero-overhead serving.
+\end{enumerate}
+This operator is completely training-free and also applies \emph{self-consistently} to any new run using its own late-minus-early difference $D_\ell = \Delta W_\ell^{(T_2)} - \Delta W_\ell^{(T_1)}$ (\Cref{subsec:q4}).
+
+\subsection{Cap-Free, Word-List-Free Thought-On OPSD Formulations}
+\label{subsec:capfree}
+
+To eliminate both the ad-hoc $c = 0.05$ KL cap and \bmqb{}'s six hand-crafted regex word groups, our theory suggests three principled mechanisms using only $(p_0, q_{\mathrm{dummy}}, q_{\mathrm{true}})$:
+
+\paragraph{1. Fork-gated plausible anti-imitation with rank-2 negation (\texttt{10d}).}
+\Cref{prop:telescoping} shows that the cap succeeds by repelling high-mass knower spikes at decision points.
+We replace the cap directly in two steps:
+(i)~train a 20-step LoRA \emph{imitator} $\Delta\theta_{20}$ with plain uncapped forward KL toward the plausibility-restricted teacher $p_{\mathrm{plaus}}(v) \propto q_{\mathrm{true}}(v)\,\mathbf{1}[p_0(v) \ge \beta \max_u p_0(u)]$ ($\beta = 0.05$) gated exclusively to genuine reasoning forks $H(p_0) \in [0.20, 1.60]$~nats (reverting to exact frozen $p_0$ outside the entropy band);
+(ii)~negate and denoise to canonical rank-2 per module: $\theta = \theta_0 - \alpha\,\mathcal{P}_{\mathrm{top\text{-}2}}(\Delta\theta_{20})$ ($\alpha = 1.5$).
+Plausibility restriction prevents tail corruption, fork-band gating protects deterministic arithmetic and answer closure, and rank-2 negation isolates the exact knower-shortcut subspace.
+
+\paragraph{2. Cap-free sub-head epistemic deficit lift (\texttt{12a}, \texttt{12b}, \texttt{12g}).}
+Because hard $\beta = 0.05$ plausibility gating locks out $0.2\%\text{--}2.5\%$ epistemic openers (\Cref{lem:epistemic-blindness}), we isolate the sub-head regime smoothly with the window
+\begin{equation}
+  w_{\mathrm{sub}}(v)
+  =
+  \frac{p_0(v)}{p_0(v) + 0.0015} \cdot \frac{0.045}{p_0(v) + 0.045},
+  \label{eq:wsub}
+\end{equation}
+and construct an uncapped forward target tilting logits upward by $+\lambda_{\mathrm{ep}}\,w_{\mathrm{sub}}(v)\,\mathrm{ReLU}(\log p_0(v) - \log q_{\mathrm{conf}}(v))$ inside fork positions---requiring zero word lists and zero solutions---which composes orthogonally with \texttt{10d} in strict rank-2.
+
+\paragraph{3. Zero-solution strategy-card self-distillation (\texttt{11e}, \texttt{11f}, \texttt{12e}).}
+To test whether standard capped OPSD uses ground-truth solution knowledge at all, we replace $y^\star$ entirely with one of eight compact ($\sim$180-token) answer-free mathematical strategy cards routed purely from problem text $x$ (zero solutions ever loaded), contrasting capped (\texttt{11e}, self-denoised \texttt{12e}) against cap-free debiased skill transfer (\texttt{11f}).
+
+\paragraph{4. Causal prefix-error-triggered Thought-On OPSD (Stage~13).}
+Why did prior token-local error gating fail to lift \fixrate{}?
+At the exact token $\tau$ where a student writes an erroneous calculation, revision openers like \texttt{" Wait"} have probability $\sim 10^{-7}$ (grammatically impossible mid-equation); they become plausible in the sub-head $10\text{--}50$ tokens later at the next clause boundary.
+Using the true-vs-dummy log-likelihood discrepancy on past student tokens $e_\tau = \mathrm{ReLU}(\log q_{\mathrm{dummy}}(y_\tau) - \log q_{\mathrm{true}}(y_\tau) - \delta)\,g_{\mathrm{fork}}(\tau)$, we define a strictly causal leaky prefix-error accumulator ($E_0 = 0$):
+\begin{equation}
+  E_t = \gamma\,E_{t-1} + e_{t-1},
+  \qquad
+  g_{\mathrm{err}}(t) = \sigma\!\left(\frac{E_t - \theta_{\mathrm{err}}}{\tau_e}\right),
+  \label{eq:prefix-err}
+\end{equation}
+with $\gamma = 0.985$ (half-life $\approx 46$ tokens).
+Gating the sub-head epistemic lift by $g_{\mathrm{err}}(t)$ fires verification \emph{only} after the student's prefix has genuinely contradicted the worked solution, yielding a unified cap-free, word-list-free Thought-On OPSD objective that preserves on-track fluency while selectively restoring \fixrate{}.

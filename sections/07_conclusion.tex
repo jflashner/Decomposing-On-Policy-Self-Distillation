@@ -1,0 +1,20 @@
+\section{Discussion, Limitations, and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Connecting cap sign-reversal to repulsive and contrastive self-distillation.}
+Our findings unify two parallel threads in recent self-distillation research.
+Whereas \citet{baumann2026repulsive} demonstrated empirically that reversing reverse-KL self-distillation induces exploratory behavior and proposed contrasting correct- and incorrect-solution teachers, our analysis of forward-KL Thought-On OPSD~\citep{zhao2026selfdistilled} proves that per-entry KL capping \emph{already} induces hidden gradient sign-reversal on dominant teacher spikes ($\Wcap$) while remaining mathematically blind to low-mass epistemic openers ($\Wbeh$).
+Making this orthogonal geometry explicit eliminates the brittle $c = 0.05$ heuristic and manual regex word lists, explains step-60 stall collapse via $\acap$ overshoot into \texttt{L24--27} \fadefour{}, and reveals that standard capped OPSD extracts generic anti-closure rather than genuine solution transfer.
+
+\paragraph{Limitations and outlook.}
+Our primary controlled sweeps focus on mathematical reasoning with \texttt{Qwen3-1.7B} and cross-scale rank-2 verification on \texttt{Qwen3-4B}; extending the orthogonal $(\acap, \bbeh)$ decomposition and causal prefix-error verification (\Cref{eq:prefix-err}) to coding, non-math reasoning, and larger model families remains important future work.
+More broadly, \Cref{prop:skill-inversion} carries a direct lesson for continual self-distillation and asymmetric multi-agent systems: whenever a privileged teacher holds \emph{reusable} skills or complementary role knowledge rather than ungeneralizable answer telepathy, ad-hoc KL clipping actively destroys skill transfer, and decoupling epistemic verification from skill consolidation becomes essential.
+
+\paragraph{Conclusion.}
+We decomposed Thought-On on-policy self-distillation from token-level gradients to LoRA weight subspaces and long-horizon reasoning outcomes.
+KL capping drives persistence via hidden anti-imitation of privileged-teacher spikes while eroding self-correction; behavioral resets interact with the capped mass deficit along an orthogonal, fade-free verification subspace; and useful adaptation concentrates in a strict rank-2 bottleneck across scales.
+Together, these results replace fragile heuristics with a principled geometric understanding of what privileged teachers help, what they erode, and how to separate generic anti-closure from genuine solution-guided verification.
+
+\section*{Impact Statement}
+This paper presents foundational theoretical and empirical analysis aimed at understanding and improving on-policy self-distillation for mathematical reasoning in language models.
+Our methods rely on open-weights models and public competition-mathematics benchmarks without introducing new safety-critical capabilities beyond general reasoning improvements; we do not foresee direct negative societal impacts requiring special mitigation beyond standard responsible deployment of reasoning models.

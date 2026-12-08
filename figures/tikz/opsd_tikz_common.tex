@@ -1,0 +1,54 @@
+% Shared editorial palette and TikZ styles modeled on arXiv:2609.21561
+% (warm charcoal ink, muted colorblind-friendly accents, absolute font sizes).
+\usetikzlibrary{arrows.meta,calc,positioning}
+
+\providecommand{\opsdcolor}[2]{\definecolor{#1}{HTML}{#2}}
+
+% Core accents (aligned with 2609.21561's editorial palette)
+\opsdcolor{capcoral}{E47B71}
+\opsdcolor{capcoraldark}{C85E55}
+\opsdcolor{capcoraltext}{B54940}
+\opsdcolor{capcoralfill}{FCF3F1}
+
+\opsdcolor{behteal}{65B5A6}
+\opsdcolor{behtealdark}{3E8F80}
+\opsdcolor{behtealtext}{2D7769}
+\opsdcolor{behtealfill}{EBF6F4}
+
+\opsdcolor{imitsage}{A7C66B}
+\opsdcolor{imitsagedark}{78964A}
+\opsdcolor{imitsagetext}{647E38}
+\opsdcolor{imitsagefill}{F5F8EE}
+
+\opsdcolor{fadeochre}{C4A24E}
+\opsdcolor{fadeochredark}{927A32}
+\opsdcolor{fadeochrefill}{FAF6EA}
+
+% Neutrals
+\opsdcolor{opsdink}{30302D}
+\opsdcolor{opsdmuted}{726F69}
+\opsdcolor{opsdguide}{DDD8CC}
+\opsdcolor{opsdrule}{AAA69F}
+\opsdcolor{opsdgreyfill}{F6F6F3}
+
+% Absolute point sizes so scaling pictures never distorts labels
+\providecommand{\opsdtextA}{\fontsize{8.2}{9.8}\selectfont}
+\providecommand{\opsdtextB}{\fontsize{7.2}{8.6}\selectfont}
+\providecommand{\opsdtextC}{\fontsize{8.5}{10.0}\selectfont}
+
+\tikzset{
+  opsd label/.style = {inner sep=1pt, outer sep=0pt, text=opsdink},
+  opsd note/.style  = {opsd label, font=\opsdtextB\itshape, text=opsdmuted},
+  opsd axis/.style  = {opsd label, font=\opsdtextC\bfseries},
+  opsd guide/.style = {draw=opsdguide, line width=0.35pt},
+  opsd dash/.style  = {opsd guide, dash pattern=on 2pt off 2pt},
+}
+
+\providecommand{\opsdarrowwidth}{1.15pt}
+
+% Robust inline arrow macro (safe inside captions and moving arguments)
+\DeclareRobustCommand{\opsdarrow}[2]{%
+  \tikz[baseline=-0.45ex]{%
+    \draw[draw=#1, line width=\opsdarrowwidth,
+          -{Triangle[length=4.0pt,width=2.8pt]}]
+      (#2:-0.85ex) -- (#2:0.85ex);}}

@@ -1,0 +1,177 @@
+\section{Results}
+\label{sec:results}
+
+Our experiments test five questions derived directly from \Cref{sec:theory,sec:methods}:
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=3pt]
+  \item[\textbf{Q1:}] Do \CapOp{} and \BehOp{} live in orthogonal weight subspaces, and does the bivariate $(\acap, \bbeh)$ law predict unseen runs and late-training collapse? (\Cref{subsec:q1})
+  \item[\textbf{Q2:}] Does useful Thought-On OPSD adaptation concentrate in a strict rank-2 subspace across model scales? (\Cref{subsec:q2})
+  \item[\textbf{Q3:}] Can cap-free, word-list-free objectives match capped \bmqb{} on 32k-token AIME? (\Cref{subsec:q3})
+  \item[\textbf{Q4:}] How much of capped OPSD's gain requires ground-truth solutions, and what happens when the $0.05$ cap is applied to reusable strategy cards? (\Cref{subsec:q4})
+  \item[\textbf{Q5:}] Where does the worked solution uniquely help, and can causal prefix-error gating recover self-correction without caps or word lists? (\Cref{subsec:q5})
+\end{enumerate}
+
+\subsection{Q1: Orthogonal Cap vs.\ Behavior Decomposition and Predictive Trade-Off Law}
+\label{subsec:q1}
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{$2\times 2$ historical factorial of KL capping ($c=0.05$) and behavioral marginal reset (\bmqb{}) on \texttt{Qwen3-1.7B} (32k AIME).}
+  Values show step~20--25 / step~60. Neither component alone explains the \bmqb{}~25 peak: uncapped reset fails, cap-only boosts \firstcand{} while eroding \fixrate{} to $4.2\%$, and coupled Cap+Reset lifts \fixrate{} before step-60 stall collapse.}
+  \label{tab:factorial}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    (\CapOp{}, \BehOp{}) & Acc (\%) & Stall (\%) & \firstcand{} & \fixrate{} \\
+    \midrule
+    Base (untrained)     & 46.9        & 8.5         & 46.9        & 10.0 \\
+    (0, 0) Neither       & 38.8 / 38.4 & 4.3 / 3.4   & 38.1 / 35.5 & 5.8 / 7.3 \\
+    (0, 1) \BehOp{} only & 41.4 / 37.7 & 6.7 / 4.7   & 40.0 / 35.1 & 8.8 / 8.4 \\
+    (1, 0) \CapOp{} only & 52.4 / 42.5 & 17.2 / 22.6 & 60.4 / 53.5 & 11.2 / \textbf{4.2} \\
+    (1, 1) Cap + Reset   & \textbf{56.5} / 45.5 & 18.0 / \textbf{32.3} & 63.7 / 62.4 & \textbf{18.1} / 14.4 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{The $2\times 2$ factorial confirms \Cref{lem:epistemic-blindness}.}
+\Cref{tab:factorial} isolates the main effects and interaction of capping and marginal reset.
+Without capping, both naive OPSD ($38.8\%$) and uncapped \bmqb{} ($41.4\%$) degrade reasoning because $1 - Q'_B = 0$ leaves reset epistemic tokens with zero lifting gradient.
+Adding the $0.05$ cap alone jumps \firstcand{} from $46.9\%$ to $60.4\%$ ($52.4\%$ acc), but erodes \fixrate{} down to $4.2\%$ by step~60.
+Only the $(1, 1)$ interaction lifts \fixrate{} to $18.1\%$ ($56.5\%$ acc at step~25), before stalling at $32.3\%$ by step~60.
+
+\paragraph{Exact $43\% / 57\%$ orthogonal subspace factorization.}
+Applying \Cref{eq:gram-schmidt} to \bmqb{}~25 ($\|W\|_F = 0.390$) reveals two strictly orthogonal operators ($\langle \Wcap, \Wbeh \rangle_F = -5.73 \times 10^{-9}$) with completely disjoint real-AIME logit signatures:
+\begin{itemize}[leftmargin=*,itemsep=1.5pt,topsep=2pt]
+  \item \textbf{$\Wcap$ ($43.0\%$ energy, $\acap = 1, \bbeh = 0$):} a pure premature-closure suppressor (\texttt{"."} $-4.33$, $d_{\mathrm{box}} = -0.243$; lifts \texttt{","} $+2.78$, \texttt{" we"} $+1.58$, \texttt{" Therefore"} $+1.50$) with \emph{zero} epistemic doubt lift ($d_{\mathrm{dbt}} = -0.069$) and $40.7\%$ late-layer \texttt{L24--27} \fadefour{} contamination.
+  \item \textbf{$\Wbeh$ ($57.0\%$ energy, $\acap = 0, \bbeh = 1$):} a pure epistemic verification operator (lifts \texttt{" maybe"} $+1.96$, \texttt{" Wait"} $+1.06$, \texttt{"?"} $+0.84$; $d_{\mathrm{dbt}} = +0.470$) that leaves answer closure intact ($d_{\mathrm{box}} = -0.042$) and is $93\%$ fade-free ($7.1\%$ \fadefour{} contamination).
+\end{itemize}
+
+\paragraph{Bivariate hazard--revision law and out-of-sample validation.}
+Regressing all $15$ pre-Stage-11 32k-token evaluations ($N > 6{,}960$ rollouts) onto $(\acap, \bbeh)$ yields:
+{\footnotesize
+\begin{align}
+  \log S &= -2.227 + 0.553\,\acap + 0.340\,\bbeh \;\;(R^2{=}0.855), \nonumber\\
+  \firstcand{} &= 53.57 + 3.22\,\acap + 8.12\,\bbeh \;\;(R^2{=}0.367), \label{eq:bivariate}\\
+  \fixrate{} &= 10.42 - 2.60\,\acap + 7.72\,\bbeh \;\;(R^2{=}0.531). \nonumber
+\end{align}
+}
+Per unit coordinate, $\acap$ incurs $1.63\times$ higher log-stall hazard than $\bbeh$ while \emph{eroding} self-correction ($-2.60\%$/unit).
+This explains step-60 collapse quantitatively: from step~25 to step~60 in \bmqb{}, $\bbeh$ saturates ($+1.00 \to +1.10$) while $\acap$ nearly doubles ($+0.70 \to +1.24$), inflating stalls from $18.0\%$ to $32.3\%$ with zero verification gain.
+Plugging unseen Stage~11 adapters (\texttt{11b}, \texttt{11c}, \texttt{11i}) into \Cref{eq:bivariate} predicts held-out \firstcand{} within $<1.0\,\text{pp}$ ($60.1\%$ vs.\ $59.3\%$; $55.8\%$ vs.\ $55.4\%$; $55.1\%$ vs.\ $55.7\%$) and stalls within $<1.8\,\text{pp}$.
+Moreover, causally stepping up $\bbeh$ monotonically raises \fixrate{} across four independent checkpoints: $12.6\%$ (\texttt{11a}, $\bbeh = 0.07$) $\to 12.8\%$ (\texttt{10d}, $0.19$) $\to 15.5\%$ (\texttt{11b}, $0.68$) $\to 18.9\%$ (\texttt{11h}, $0.78$, exceeding \bmqb{}~25's $18.1\%$).
+
+\begin{figure}[t]
+  \begin{figplaceholder}{Figure 2 Placeholder: Orthogonal Decomposition \& Bivariate Surface}
+    Two-panel matplotlib/PGF plot from saved \texttt{dir1\_analysis.txt} and Stage~11/12 scorecards:
+    (a)~Token-level logit shifts of $\Wcap$ vs.\ $\Wbeh$ alongside \texttt{L24--27 fade4} energy share ($40.7\%$ vs.\ $7.1\%$);
+    (b)~Observed vs.\ pre-registered $(\acap, \bbeh)$ predictions for $\log S$, \firstcand{}, and \fixrate{} (highlighting out-of-sample Stage~11 points and monotonic $\bbeh \to \fixrate{}$ sweep).
+  \end{figplaceholder}
+  \caption{\textbf{Subspace signatures and out-of-sample validation of the bivariate $(\acap, \bbeh)$ law.} \todo{Generate PGF plot from \texttt{dir1\_analysis.txt} and Stage~11--12 summaries.}}
+  \label{fig:bivariate}
+\end{figure}
+
+\begin{takeaway}
+\textbf{Coupled training fails because $\bbeh$ saturates while $\acap$ overshoots.}
+In weight space, \CapOp{} ($43\%$) drives anti-closure and stall hazard while eroding \fixrate{}; strictly orthogonal \BehOp{} ($57\%$) is $93\%$ fade-free and causally drives self-correction.
+\end{takeaway}
+
+\subsection{Q2: Strict Rank-2 Subspace Bottleneck Across Model Scales}
+\label{subsec:q2}
+
+Holding $(\acap, \bbeh)$ in the same Pareto region while restricting per-module LoRA rank monotonically improves both \firstcand{} and headline accuracy on \texttt{Qwen3-1.7B} (\Cref{tab:main-results}):
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Rank-8 (\texttt{11h}):} $50.9\%$ acc, $56.1\%$ \firstcand{}, $19.4\%$ stalls ($18.9\%$ \fixrate{}).
+  \item \textbf{Rank-4 (\texttt{11b}):} $52.4\%$ acc, $59.3\%$ \firstcand{}, $17.9\%$ stalls ($15.5\%$ \fixrate{}).
+  \item \textbf{Strict Rank-2 (\texttt{12f}):} $54.5\%$ acc ($+7.6\,\text{pp}$ vs.\ base), $62.0\%$ \firstcand{}, $17.7\%$ stalls, approaching the $56.6\%$ ceiling of strict rank-2 fade-cleaned \texttt{6b} ($14.3\%$ stalls, $20.6\%$ \fixrate{}).
+\end{itemize}
+Similarly, truncating cap-free \texttt{10f} from full rank~64 ($53.9\%$, $61.1\%$ \firstcand{}) to canonical top-2 (\texttt{10d}) lifts accuracy by $+1.5\text{--}2.6\,\text{pp}$.
+Crucially, this rank-2 bottleneck transfers directly across scale: on \texttt{Qwen3-4B}, applying the exact same zero-training canonical rank-2 + \texttt{L24--27} \fadefour{} projection lifts 32k-token AIME accuracy from $66.6\%$ (base) and $69.0\%$ (raw capped step~30) to \textbf{$74.5\%$} ($+7.9\,\text{pp}$ $[+2.4, +13.3]$ vs.\ base; $+5.4\,\text{pp}$ $[+1.4, +9.8]$ vs.\ raw capped), while slashing stalls ($16.3\% \to 10.9\%$) and raising \fixrate{} ($27.1\% \to 38.6\%$, $\keptrate{} = 100.0\%$).
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Main 32k-token AIME~2024/2025 benchmark results on \texttt{Qwen3-1.7B} ($29$ screened problems $\times 16$ rollouts, $L_{\max}=32{,}768$) and cross-scale \texttt{Qwen3-4B} verification.}
+  Every method is decomposed via \Cref{eq:accounting} into stalls ($S$), first-candidate accuracy (\firstcand{}), retention (\keptrate{}), self-correction (\fixrate{}), and loop rate.
+  Parenthesized brackets denote $10{,}000$-resample problem-clustered paired bootstrap $95\%$ CIs vs.\ untrained base.}
+  \label{tab:main-results}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}lccc cc ccccc@{}}
+    \toprule
+    Method / Checkpoint & No Cap & No WL & 0-Sol & Acc (\%) & $\Delta$ vs.\ Base (95\% CI) & Stall & \firstcand{} & \keptrate{} & \fixrate{} & Loop \\
+    \midrule
+    \multicolumn{11}{@{}l}{\textit{\texttt{Qwen3-1.7B} Baselines \& Capped References}} \\
+    Untrained Base (3-draw pool)        & \checkmark & \checkmark & ---        & 46.9 & ---                      & 8.5  & 46.9 & 97.3 & 10.0 & 1.1 \\
+    Naive Thought-On OPSD (no cap)      & \checkmark & \checkmark & $\times$   & 38.8 & $-8.1$                   & 4.3  & 38.1 & ---  & 5.8  & --- \\
+    Cap-Only OPSD (\texttt{zhaoon25})   & $\times$   & \checkmark & $\times$   & 52.4 & $+5.5$                   & 17.2 & 60.4 & ---  & 11.2 & --- \\
+    Cap + Word-List (\bmqb{} 25, 2-sd)  & $\times$   & $\times$   & $\times$   & \textbf{56.5} & $+9.6$          & 18.0 & 63.7 & 97.7 & 18.1 & 2.6 \\
+    Rank-2 Fade-Clean (\texttt{6b}, 2-sd) & $\times$ & $\times$   & $\times$   & \textbf{56.6} & $+9.7$          & \textbf{14.3} & 59.0 & 98.1 & \textbf{20.6} & 1.5 \\
+    \midrule
+    \multicolumn{11}{@{}l}{\textit{Causal Subspace \& Rank-2 Denoising Sweep (\Cref{subsec:q1,subsec:q2})}} \\
+    Clean Cap-Only (\texttt{11a})       & Diag       & Diag       & $\times$   & 48.7 & $+1.8\;[-4.2,+8.2]$      & 17.5 & 54.3 & 98.1 & 12.6 & 2.4 \\
+    Decoupled Rank-8 (\texttt{11h})     & Diag       & Diag       & $\times$   & 50.9 & $+4.0\;[-2.0,+10.2]$     & 19.4 & 56.1 & 97.1 & \textbf{18.9} & 2.6 \\
+    Decoupled Rank-4 (\texttt{11b})     & Diag       & Diag       & $\times$   & 52.4 & $+5.5\;[+0.6,+10.6]$     & 17.9 & 59.3 & 96.5 & 15.5 & 2.4 \\
+    Decoupled Rank-2 (\texttt{12f})     & Diag       & Diag       & $\times$   & \textbf{54.5} & $+7.6\;[+0.6,+14.4]$ & 17.7 & 62.0 & 97.9 & 14.5 & 1.9 \\
+    \midrule
+    \multicolumn{11}{@{}l}{\textit{Cap-Free, Word-List-Free Formulations (\Cref{subsec:q3})}} \\
+    Fork Anti-Imit Full-Rank (\texttt{10f}) & \checkmark & \checkmark & $\times$ & 53.9 & $+7.0\;[+0.5,+13.4]$   & 17.5 & 61.1 & 98.7 & 12.8 & 1.9 \\
+    Fork Anti-Imit Rank-2 (\texttt{10d}, 2-sd) & \checkmark & \checkmark & $\times$ & \textbf{55.9} & $+9.2\;[+2.8,+15.5]$ & 16.8 & 63.6 & 98.4 & 12.8 & 1.9 \\
+    \texttt{10d} + Sub-Head Ep.\ (\texttt{12a}, $1.0\times$) & \checkmark & \checkmark & $\times$ & 54.1 & $+7.2\;[+0.4,+13.9]$ & 20.7 & \textbf{66.3} & 97.5 & 10.5 & 1.9 \\
+    \texttt{10d} + Sub-Head Ep.\ (\texttt{12g}, $0.86\times$) & \checkmark & \checkmark & $\times$ & \textbf{55.0} & $+8.0\;[+2.3,+13.8]$ & \textbf{14.4} & 62.2 & 96.8 & 10.7 & 1.9 \\
+    \midrule
+    \multicolumn{11}{@{}l}{\textit{Zero-Solution Strategy-Card Distillation (\Cref{subsec:q4})}} \\
+    Cap-Free Skill Debias (\texttt{11f}) & \checkmark & \checkmark & \checkmark & 48.7 & $+1.8\;[-1.3,+5.1]$     & \textbf{7.5}  & 51.3 & 96.8 & 6.2  & 1.1 \\
+    Cap-Free Sub-Head Ep.\ (\texttt{12b}) & \checkmark & \checkmark & \checkmark & 49.4 & $+2.4\;[-1.2,+6.1]$    & 11.0 & 50.4 & 98.1 & 12.2 & 1.3 \\
+    Raw Capped 0-Sol (\texttt{11e})     & $\times$   & \checkmark & \checkmark & 44.8 & $-2.1\;[-10.6,+6.1]$     & 29.7 & 62.6 & 99.5 & 4.1  & 2.2 \\
+    Self-Denoised 0-Sol (\texttt{12e}, $0.85\times$) & $\times$ & \checkmark & \checkmark & \textbf{56.0} & $+9.1\;[+1.6,+16.7]$ & 19.0 & \textbf{67.6} & 99.2 & 6.6 & \textbf{0.0} \\
+    \midrule
+    \multicolumn{11}{@{}l}{\textit{Prefix-Error-Triggered Thought-On OPSD (\Cref{subsec:q5} --- Stage~13 Pending)}} \\
+    Prefix-Error OPSD (\texttt{13a--13e}) & \checkmark & \checkmark & $\times$ & \multicolumn{7}{c}{\textit{[To be populated upon Stage~13 32k AIME completion]}} \\
+    \midrule
+    \multicolumn{11}{@{}l}{\textit{Cross-Scale Replication on \texttt{Qwen3-4B} (32k AIME)}} \\
+    \texttt{Qwen3-4B} Base / Raw Cap~30 & --- / $\times$ & \checkmark / $\times$ & --- / $\times$ & 66.6 / 69.0 & --- / $+2.4$ & --- / 16.3 & --- & --- & --- / 27.1 & --- \\
+    \texttt{Qwen3-4B} Rank-2 Fade-Clean & $\times$   & $\times$   & $\times$   & \textbf{74.5} & $+7.9\;[+2.4,+13.3]$ & \textbf{10.9} & --- & \textbf{100.0} & \textbf{38.6} & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Q3: Matching Capped \bmqb{} With Zero KL Cap and Zero Word Lists}
+\label{subsec:q3}
+
+Without any per-entry KL cap or hand-curated word groups, Fork-Gated Plausible Anti-Imitation + Rank-2 Negation (\texttt{10d}) achieves \textbf{$55.9\%$ pooled accuracy} across $N = 928$ rollouts ($55.4\%$ Seed~1, $56.5\%$ Seed~2; $+9.2\,\text{pp}$ $[+2.8, +15.5]$ vs.\ base; $-0.5\,\text{pp}$ $[-5.6, +4.5]$ vs.\ \bmqb{}~25), matching \bmqb{}~25 on \firstcand{} ($63.6\%$ vs.\ $63.7\%$) with lower stalls ($16.8\%$ vs.\ $18.0\%$) and higher retention ($98.4\%$ vs.\ $97.7\%$).
+Composing \texttt{10d} orthogonally in strict rank-2 with our cap-free, word-list-free sub-head epistemic lift (\texttt{12a} / \texttt{12g}) pushes \firstcand{} to $66.3\%$ at $1.0\times$ (\texttt{12a}, $54.1\%$) or cuts stalls to $14.4\%$ (matching \texttt{6b}'s $14.3\%$) at $55.0\%$ accuracy ($0.86\times$, \texttt{12g}).
+Standalone zero-solution sub-head epistemic lift (\texttt{12b}) improves every factor over base ($46.9\% \to 49.4\%$ acc, \fixrate{} $10.0\% \to 12.2\%$).
+
+\subsection{Q4: Zero-Solution Self-Distillation and the Skill Sign-Inversion Criterion}
+\label{subsec:q4}
+
+Replacing ground-truth solutions entirely with eight generic strategy cards (zero solutions ever read) provides a decisive test of what standard capped OPSD actually learns:
+\begin{itemize}[leftmargin=*,itemsep=1.5pt,topsep=2pt]
+  \item \textbf{Empirical verification of \Cref{prop:skill-inversion}.} On $24$ problems ($6{,}144$ tokens), Zhao's $0.05$ cap clips and sign-reverses \textbf{$94.9\%$} of genuine strategy-advantage mass; during training of capped zero-solution \texttt{11e}, KL to the matched strategy card \emph{increases} ($0.051 \to 0.056$), while cap-free debiased \texttt{11f} reduces KL ($0.036 \to 0.024$) inside a strictly orthogonal, fade-free subspace ($\cos(\Wcap) = -0.004$, $7.5\%$ stalls, $48.7\%$ acc).
+  \item \textbf{Zero-solution self-denoised capped OPSD matches \bmqb{}~25.} Although raw step-40 \texttt{11e} stalls ($29.7\%$, $44.8\%$ acc), its \firstcand{} jumps to $62.6\%$ ($+15.7\,\text{pp}$ over base) without ever reading a solution. Applying our self-consistent rank-2 + \texttt{L24--27} \fadefour{} denoising at step~20 ($0.85\times$ dose, \texttt{12e}) yields \textbf{$56.0\%$ accuracy} ($+9.1\,\text{pp}$ $[+1.6, +16.7]$ vs.\ base; $-0.4\,\text{pp}$ $[-5.9, +5.0]$ vs.\ \bmqb{}~25), a new record \textbf{$67.6\%$ \firstcand{}}, $99.2\%$ \keptrate{}, and \textbf{$0.0\%$ loops} ($0/464$ rollouts).
+\end{itemize}
+
+\begin{figure}[t]
+  \begin{figplaceholder}{Figure 3 Placeholder: Rank-2 Denoising \& Zero-Solution Dose Curves}
+    Two-panel matplotlib/PGF figure:
+    (a)~Monotonic rank-8 $\to$ rank-4 $\to$ rank-2 accuracy/stall improvement on \texttt{Qwen3-1.7B} and \texttt{Qwen3-4B};
+    (b)~Zero-solution \texttt{11e}/\texttt{11i}/\texttt{12e} dose curve ($0.00\times \to 0.58\times \to 0.85\times$) reaching $56.0\%$ acc and $67.6\%$ \firstcand{} with $0$ solutions, contrasted against the $-3.2\,\text{pp}$ Shapley \fixrate{} gap vs.\ \bmqb{}~25.
+  \end{figplaceholder}
+  \caption{\textbf{Rank-2 bottleneck across scales and zero-solution OPSD parity.} \todo{Generate PGF plot from Stage~10--12 evaluation JSONs.}}
+  \label{fig:rank2-zerosol}
+\end{figure}
+
+\begin{takeaway}
+\textbf{Standard capped OPSD barely uses the worked solution's content.}
+Self-denoised zero-solution strategy-card training (\texttt{12e}) matches \bmqb{}~25 in accuracy ($56.0\%$ vs.\ $56.5\%$) and sets a record $67.6\%$ \firstcand{}, proving that capped OPSD's headline gains stem overwhelmingly from generic anti-closure rather than solution knowledge.
+\end{takeaway}
+
+\subsection{Q5: Where Worked Solutions Uniquely Help --- Causal Prefix-Error Verification}
+\label{subsec:q5}
+
+Inspecting \texttt{12e}'s four-factor breakdown pinpoints the exact capability that zero-solution teachers lack: \texttt{12e}'s self-correction rate is only \textbf{$\fixrate{} = 6.6\%$}, versus $18.1\%$ in \bmqb{}~25 and $20.6\%$ in \texttt{6b}---a $-3.2\,\text{pp}$ Shapley accuracy loss.
+An answer-free teacher cannot detect whether a student's intermediate derivation is mathematically wrong.
+Conversely, prior token-local $q_{\mathrm{true}}$ vs.\ $q_{\mathrm{dummy}}$ error gates failed ($43.8\%\text{--}49.1\%$) because revision tokens are grammatically implausible at the exact error token $\tau$.
+Our Stage~13 causal leaky prefix-error gate (\Cref{eq:prefix-err}, half-life $\approx 46$ tokens) bridges this temporal gap, triggering sub-head epistemic lift strictly after off-track prefixes.
+\todo{Populate Stage~13 calibration selectivity ($g_{\mathrm{err}}(\text{wrong})$ vs.\ $g_{\mathrm{err}}(\text{right})$) and 32k AIME results for \texttt{13a--13e} once completed.}

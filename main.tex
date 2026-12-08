@@ -1,14 +1,207 @@
-\documentclass{article}
-\usepackage{graphicx} % Required for inserting images
+%%%%%%%% ICML 2026/2027 SUBMISSION TEMPLATE %%%%%%%%%%%%%%%%%
+% Structured and styled after Baumann et al. (arXiv:2609.21561),
+% adapted for two-column ICML formatting.
 
-\title{Decomposing On-Policy Self-Distillation}
-\author{joshuaflashner }
-\date{December 2026}
+\documentclass{article}
+
+% Core typography, tables, and graphics
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+% Hyperlinks (loaded before icml2026 per official ICML template)
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% ICML style toggle:
+%   - Blind review submission:  \usepackage{icml2026}
+%   - Preprint / arXiv draft:   \usepackage[preprint]{icml2026}
+%   - Camera-ready:             \usepackage[accepted]{icml2026}
+\usepackage[preprint]{icml2026}
+
+% Mathematics and theorem environments
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Vector graphics (PGF plots & hand-drawn TikZ schematics, Overleaf-native)
+\graphicspath{{figures/}}
+\usepackage{pgf}
+\usepackage{tikz}
+\input{figures/tikz/opsd_tikz_common}
+
+\newif\ifpgffigures
+\pgffigurestrue
+
+\newcommand{\opsdplot}[2][\columnwidth]{%
+  \ifpgffigures
+    \resizebox{#1}{!}{\input{figures/pgf/#2.pgf}}%
+  \else
+    \includegraphics[width=#1]{#2}%
+  \fi
+}
+
+\newcommand{\opsdschematic}[2][\columnwidth]{%
+  \ifpgffigures
+    \resizebox{#1}{!}{\input{figures/tikz/#2}}%
+  \else
+    \includegraphics[width=#1]{#2}%
+  \fi
+}
+
+% Editorial Takeaway callout boxes (modeled on arXiv:2609.21561)
+\usepackage[most]{tcolorbox}
+\newtcolorbox[auto counter]{takeaway}{
+  enhanced,
+  breakable,
+  colback=black!3.5,
+  colframe=black!82,
+  boxrule=0.75pt,
+  arc=1.8mm,
+  left=5.5pt,
+  right=5.5pt,
+  top=6.5pt,
+  bottom=5.5pt,
+  before skip=10pt,
+  after skip=8pt,
+  fonttitle=\bfseries\small,
+  coltitle=white,
+  title={Takeaway~\thetcbcounter},
+  attach boxed title to top left={
+    xshift=2.5mm,
+    yshift=-1.8mm
+  },
+  boxed title style={
+    colback=black!82,
+    colframe=black!82,
+    boxrule=0pt,
+    arc=1.2mm,
+    left=4pt,
+    right=4pt,
+    top=1.5pt,
+    bottom=1.5pt
+  }
+}
+
+% Placeholder box for figures/experiments still being finalized
+\newtcolorbox{figplaceholder}[1]{
+  enhanced,
+  colback=opsdgreyfill,
+  colframe=opsdrule,
+  boxrule=0.6pt,
+  borderline={0.6pt}{0pt}{opsdrule, dashed},
+  arc=1.5mm,
+  left=6pt,
+  right=6pt,
+  top=8pt,
+  bottom=8pt,
+  fontupper=\footnotesize\color{opsdmuted},
+  title={\footnotesize\bfseries\color{opsdink}#1},
+  colbacktitle=opsdgreyfill,
+  coltitle=opsdink,
+  attach title to upper=\par\smallskip
+}
+
+% Semantic inline macros (consistent across text, tables, and schematics)
+\newcommand{\CapOp}{\textcolor{capcoraltext}{\textbf{Cap}}}
+\newcommand{\BehOp}{\textcolor{behtealtext}{\textbf{Behavior}}}
+\newcommand{\ImitOp}{\textcolor{imitsagetext}{\textbf{Imitation}}}
+\newcommand{\FadeOp}{\textcolor{fadeochredark}{\textbf{Late Fade}}}
+\newcommand{\Wcap}{W_{\mathrm{cap}}}
+\newcommand{\Wbeh}{W_{\mathrm{beh},\perp}}
+\newcommand{\acap}{a_{\mathrm{cap}}}
+\newcommand{\bbeh}{b_{\mathrm{beh}}}
+\newcommand{\firstcand}{\texttt{1st|cand}}
+\newcommand{\fixrate}{\texttt{fix}}
+\newcommand{\keptrate}{\texttt{kept}}
+\newcommand{\bmqb}{\texttt{bmqb}}
+\newcommand{\fadefour}{\texttt{fade4}}
+
+% Toggleable draft author notes
+\newif\ifshowcomments
+\showcommentsfalse
+\newcommand{\jf}[1]{\ifshowcomments\textcolor{behtealtext}{\textbf{[JF: #1]}}\fi}
+\newcommand{\todo}[1]{\ifshowcomments\textcolor{capcoraltext}{\textbf{[TODO: #1]}}\fi}
+
+% Running header
+\icmltitlerunning{Decomposing On-Policy Self-Distillation}
 
 \begin{document}
 
-\maketitle
+\twocolumn[
+  \icmltitle{Decomposing On-Policy Self-Distillation:\\
+    KL Capping Drives Persistence While Privileged Teachers Erode Verification}
 
-\section{Introduction}
+  \icmlsetsymbol{equal}{*}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Joshua Flashner}{vt}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{vt}{Department of Computer Science, Virginia Tech, Blacksburg, VA, USA}
+
+  \icmlcorrespondingauthor{Joshua Flashner}{jflashner@vt.edu}
+
+  \icmlkeywords{On-Policy Self-Distillation, Reasoning Models, Mechanistic Decomposition, Low-Rank Adaptation, Epistemic Verification}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+% Topic
+Thought-on on-policy self-distillation (OPSD) provides dense, verifier-free token-level supervision for reasoning language models by rescoring student chain-of-thought rollouts under a privileged copy of the same model conditioned on a worked solution.
+% Paradox / problem
+Yet naive forward-KL OPSD severely degrades reasoning accuracy (\texttt{Qwen3-1.7B} drops from $46.9\%$ to $38.8\%$ on 32k-token AIME~2024/2025), whereas two seemingly ad-hoc patches---a per-entry $0.05$ KL cap and a hand-crafted behavioral marginal reset (\bmqb{})---restore large gains ($52.4\%$ and $56.5\%$) before extended training collapses into stalls ($45.5\%$).
+% Exact theoretical decomposition
+We establish a formal gradient and subspace theory explaining both effects and their trade-off.
+Differentiating the capped objective yields an exact three-regime telescoping gradient split: on high-surprisal teacher spikes, clamping eliminates the attractive pull and reverses the gradient sign, turning capped OPSD into an \emph{anti-imitator} of privileged-teacher overconfidence.
+Conversely, low-mass epistemic revision openers (\texttt{" Wait"}, \texttt{" maybe"}, \texttt{"?"}) satisfy $q(v) < s(v)$ and hence negative per-entry KL, rendering the cap \emph{epistemically blind}: cap-only OPSD actively erodes self-correction (\fixrate{}: $11.2\% \to 4.2\%$), whereas marginal reset interacts with the capped mass deficit to flip their gradient toward self-questioning.
+% Orthogonal subspaces, bivariate law, and rank-2 bottleneck
+Global Gram--Schmidt factorization shows that capped-plus-reset LoRA updates split into strictly orthogonal subspaces---$43.0\%$ anti-closure ($\Wcap$, carrying $40.7\%$ late-layer stall contamination) and $57.0\%$ fade-free epistemic verification ($\Wbeh$, $7.1\%$ contamination)---whose coordinates obey a predictive bivariate hazard--revision law ($R^2 = 0.855$ on log-stalls) explaining late-training fade, while strict rank-2 per-module denoising monotonically improves accuracy on both \texttt{Qwen3-1.7B} and \texttt{Qwen3-4B} ($66.6\% \to 74.5\%$).
+% Cap-free & zero-solution implications
+Guided by this decomposition, a cap-free, word-list-free fork-gated anti-imitator matches capped \bmqb{} ($55.9\%$ pooled vs.\ $56.5\%$), and a zero-solution strategy-card teacher achieves $56.0\%$ accuracy ($67.6\%$ first-try accuracy, $0.0\%$ loops), showing that standard capped OPSD extracts generic anti-closure rather than solution knowledge and isolating where true solutions uniquely matter: triggering post-error verification.
+\end{abstract}
+
+% Main paper sections (modular structure modeled on arXiv:2609.21561)
+\input{sections/01_intro}
+\input{sections/02_related_work}
+\input{sections/03_theory}
+\input{sections/04_methods}
+\input{sections/05_setup}
+\input{sections/06_results}
+\input{sections/07_conclusion}
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% APPENDIX
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newpage
+\appendix
+\onecolumn
+\input{sections/08_appendix}
 
 \end{document}

@@ -1,0 +1,84 @@
+% Hero schematic for Figure 1: Orthogonal (a_cap, b_beh) subspace geometry
+% Fits cleanly inside a single ICML column (~3.25 in / 8.2 cm).
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % Background stall-collapse zone (high a_cap -> L24-27 fade4 overshoot)
+  \fill[fadeochrefill, rounded corners=3pt] (4.35, -0.55) rectangle (6.75, 4.05);
+  \node[opsd note, text=fadeochredark, align=center] at (5.55, 3.68)
+    {\textbf{Stall-collapse zone}\\(L24--27 \texttt{fade4})};
+
+  % Highlighted low-stall high-verification Pareto region
+  \fill[behtealfill, rounded corners=4pt, draw=behteal, line width=0.55pt, dashed]
+    (1.45, 2.05) rectangle (3.55, 3.85);
+  \node[opsd note, text=behtealtext, align=center] at (2.50, 3.55)
+    {\textbf{Rank-2 Pareto regime}\\low stalls, high \texttt{fix}};
+
+  % Subtle coordinate grid
+  \draw[opsd dash] (1.0, -0.55) -- (1.0, 4.05);
+  \draw[opsd dash] (-0.55, 0.75) -- (6.75, 0.75);
+
+  % Orthogonal axes centered at Base (1.0, 0.75)
+  \draw[-{Triangle[length=4.5pt,width=3.2pt]}, draw=capcoraldark, line width=1.05pt]
+    (-0.55, 0.75) -- (6.78, 0.75);
+  \draw[-{Triangle[length=4.5pt,width=3.2pt]}, draw=behtealdark, line width=1.05pt]
+    (1.0, -0.55) -- (1.0, 4.15);
+
+  % Axis labels
+  \node[opsd axis, text=capcoraltext, anchor=north east] at (6.75, 0.65)
+    {Cap / Anti-Closure ($a_{\mathrm{cap}}$)};
+  \node[opsd axis, text=behtealtext, anchor=west] at (1.12, 4.05)
+    {Epistemic Verification ($b_{\mathrm{beh}}$)};
+
+  % Right-angle orthogonality symbol (<W_cap, W_beh_perp> ~ 0)
+  \draw[draw=opsdink, line width=0.6pt] (1.0, 1.02) -- (1.27, 1.02) -- (1.27, 0.75);
+  \node[opsd note, font=\fontsize{6.2}{7.2}\selectfont, anchor=south west] at (1.28, 0.99)
+    {$\perp$};
+
+  % Base origin marker
+  \fill[opsdink] (1.0, 0.75) circle (2.2pt);
+  \node[opsd label, font=\opsdtextB\bfseries, anchor=north east] at (0.92, 0.66)
+    {Base};
+  \node[opsd note, anchor=north east] at (0.92, 0.36)
+    {46.9\%};
+
+  % 1. Naive OPSD (down-left: knower imitation collapses reasoning)
+  \draw[-{Triangle[length=4.5pt,width=3pt]}, draw=imitsagedark, line width=1.25pt]
+    (1.0, 0.75) -- (-0.20, -0.25);
+  \fill[imitsagedark] (-0.20, -0.25) circle (2.0pt);
+  \node[opsd label, font=\opsdtextB\bfseries, text=imitsagetext, anchor=west]
+    at (-0.12, -0.32) {Naive OPSD (38.8\%)};
+
+  % 2. Cap-only trajectory (along horizontal axis: zhaoon 25 -> 60)
+  \draw[-{Triangle[length=4.5pt,width=3pt]}, draw=capcoraldark, line width=1.25pt]
+    (1.0, 0.75) -- (4.10, 0.75);
+  \draw[-{Triangle[length=4.5pt,width=3pt]}, draw=capcoraldark, line width=1.05pt, densely dashed]
+    (4.10, 0.75) -- (5.80, 0.55);
+  \fill[capcoraldark] (4.10, 0.75) circle (2.2pt);
+  \fill[capcoraldark] (5.80, 0.55) circle (2.0pt);
+  \node[opsd label, font=\opsdtextB\bfseries, text=capcoraltext, anchor=north, align=center]
+    at (4.05, 0.65) {Cap-only s25\\[-1pt]\normalfont\opsdtextB (52.4\%, \texttt{fix} 11.2\%)};
+  \node[opsd label, font=\opsdtextB, text=capcoraltext, anchor=north, align=center]
+    at (5.75, 0.45) {s60 (42.5\%,\\[-1pt]\texttt{fix} 4.2\%)};
+
+  % 3. Coupled Cap + Reset trajectory (bmqb 25 -> bmqb 60 saturation & fade)
+  \draw[-{Triangle[length=4.5pt,width=3pt]}, draw=opsdink, line width=1.25pt]
+    (1.0, 0.75) -- (3.20, 2.75);
+  \draw[-{Triangle[length=4.5pt,width=3pt]}, draw=fadeochredark, line width=1.15pt, densely dashed]
+    (3.20, 2.75) -- (5.15, 2.95);
+  \fill[opsdink] (3.20, 2.75) circle (2.3pt);
+  \fill[fadeochredark] (5.15, 2.95) circle (2.1pt);
+  \node[opsd label, font=\opsdtextB\bfseries, anchor=south, align=center]
+    at (3.55, 2.86) {\texttt{bmqb} s25\\[-1pt]\normalfont\opsdtextB (56.5\%, 18.0\% stall)};
+  \node[opsd label, font=\opsdtextB\bfseries, text=fadeochredark, anchor=north, align=center]
+    at (5.38, 2.84) {\texttt{bmqb} s60\\[-1pt]\normalfont\opsdtextB (45.5\%, 32.3\% stall)};
+
+  % 4. Rank-2 fade-cleaned point inside Pareto box (6b)
+  \fill[behtealdark] (2.05, 2.40) circle (2.6pt);
+  \draw[behtealdark, line width=0.8pt] (2.05, 2.40) circle (4.2pt);
+  \node[opsd label, font=\opsdtextB\bfseries, text=behtealtext, anchor=north, align=center]
+    at (2.22, 2.26) {Rank-2 clean (\texttt{6b})\\[-1pt]\normalfont\opsdtextB 56.6\%, 20.6\% \texttt{fix}};
+
+  % 5. Cap-free anti-imitator (10d)
+  \fill[behtealtext] (2.25, 1.25) circle (2.1pt);
+  \node[opsd label, font=\opsdtextB, text=opsdink, anchor=west]
+    at (2.36, 1.32) {Cap-free \texttt{10d} (55.9\%)};
+\end{tikzpicture}
