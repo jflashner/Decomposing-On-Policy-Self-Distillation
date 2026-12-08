@@ -4,8 +4,79 @@
 \subsection{Global Gram--Schmidt Factorization and the Bivariate Hazard--Revision Law}
 \label{subsec:gram-schmidt}
 
+With $\Wcap = \Delta\theta_{\mathrm{zhaoon25}}$ and global Frobenius inner product $\langle U, V \rangle_F = \sum_\ell \operatorname{tr}(U_\ell^\top V_\ell)$, \bmqb{}~25 splits strictly orthogonally ($\langle \Wcap, \Wbeh \rangle_F = -5.73 \times 10^{-9}$) into $43.0\%$ $\Wcap$ and $57.0\%$ $\Wbeh$:
+\begin{align}
+  \Delta\theta_{\mathrm{bmqb25}} &= \acap^\star\,\Wcap + \Wbeh, \nonumber\\
+  \acap^\star &= \frac{\langle \Delta\theta_{\mathrm{bmqb25}}, \Wcap \rangle_F}{\|\Wcap\|_F^2}.
+  \label{eq:gram-schmidt}
+\end{align}
+Projecting any adapter $\Delta\theta$ onto $(\Wcap, \Wbeh)$ defines its orthogonal behavioral coordinates:
+\begin{equation}
+  \acap(\Delta\theta) = \frac{\langle \Delta\theta, \Wcap \rangle_F}{\|\Wcap\|_F^2},
+  \quad
+  \bbeh(\Delta\theta) = \frac{\langle \Delta\theta, \Wbeh \rangle_F}{\|\Wbeh\|_F^2}.
+  \label{eq:coords}
+\end{equation}
+Across $N = 15$ evaluated 32k-token AIME runs ($>6{,}960$ rollouts), $(\acap, \bbeh)$ obeys a predictive bivariate hazard--revision trade-off law:
+{\footnotesize
+\begin{align}
+  \log S &= -2.227 + 0.553\,\acap + 0.340\,\bbeh \;\;(R^2{=}0.855), \nonumber\\
+  \firstcand{} &= 53.57 + 3.22\,\acap + 8.12\,\bbeh \;\;(R^2{=}0.367), \label{eq:bivariate}\\
+  \fixrate{} &= 10.42 - 2.60\,\acap + 7.72\,\bbeh \;\;(R^2{=}0.531). \nonumber
+\end{align}
+}
+
+\begin{takeaway}
+\textbf{Why coupled training collapses after step~25.}
+$\Wcap$ drives $1.63\times$ more log-stall hazard per unit than $\Wbeh$, erodes \fixrate{} ($-2.60\%$/unit), and carries $40.7\%$ late-layer \fadefour{} contamination (vs.\ $7.1\%$ in $\Wbeh$).
+Between steps~25 and~60 of \bmqb{}, $\bbeh$ saturates ($+1.00 \to +1.10$) while $\acap$ nearly doubles ($+0.70 \to +1.24$), exploding stalls ($18.0\% \to 32.3\%$) without further verification gain.
+\end{takeaway}
+
 \subsection{Strict Rank-2 Denoising and Late-Layer Fade Removal}
 \label{subsec:rank2}
 
+Via thin QR-SVD of each LoRA module $\Delta W_\ell = s B_\ell A_\ell = U_\ell \Sigma_\ell V_\ell^\top$, we define the late-stage fade difference $D_\ell = \Delta W_\ell^{(T_2)} - \Delta W_\ell^{(T_1)}$ on the final four blocks ($\ell \in \texttt{L24--27}$, top-4 singular subspace \fadefour{}) and the fade-cleaned rank-$k$ projection:
+\begin{equation}
+  \mathcal{P}_{k,\mathrm{fade}}(\Delta W_\ell)
+  =
+  \begin{cases}
+    \operatorname{SVD}_k\!\bigl(\Pi_{U_f}^\perp\, \Delta W_\ell\, \Pi_{V_f}^\perp\bigr), & \ell \ge 24, \\
+    \operatorname{SVD}_k(\Delta W_\ell), & \ell < 24.
+  \end{cases}
+  \label{eq:rank2-fade}
+\end{equation}
+
+\begin{takeaway}
+\textbf{Strict rank-2 bottleneck across scales.}
+Useful reasoning adaptation concentrates in just the top-2 singular modes per module, while late-training stall collapse localizes to \texttt{L24--27} \fadefour{}.
+Zero-training $\mathcal{P}_{2,\mathrm{fade}}$ monotonically beats rank-4 and rank-8 on \texttt{Qwen3-1.7B} and lifts \texttt{Qwen3-4B} from $66.6\%$ (base) / $69.0\%$ (raw capped) to $74.5\%$.
+\end{takeaway}
+
 \subsection{Cap-Free, Word-List-Free Thought-On OPSD Formulations}
 \label{subsec:capfree}
+
+\paragraph{Fork-gated plausible anti-imitation + rank-2 negation (\texttt{10d}).}
+Train a 20-step uncapped forward-KL imitator $\Delta\theta_{20}$ on fork positions $H(p_0) \in [0.20, 1.60]$~nats toward
+\begin{equation}
+  p_{\mathrm{plaus}}(v) \propto q_{\mathrm{true}}(v)\,\mathbf{1}\bigl[p_0(v) \ge 0.05 \max_u p_0(u)\bigr],
+  \label{eq:plaus}
+\end{equation}
+then negate and denoise to canonical rank-2: $\theta = \theta_0 - \alpha\,\mathcal{P}_{\mathrm{top\text{-}2}}(\Delta\theta_{20})$ ($\alpha = 1.5$).
+
+\paragraph{Sub-head epistemic deficit window (\texttt{12a}, \texttt{12b}, \texttt{12g}).}
+To unlock $0.2\%\text{--}2.5\%$ epistemic openers without regex word lists, gate $\mathrm{ReLU}(\log p_0(v) - \log q_{\mathrm{conf}}(v))$ by the smooth sub-head window:
+\begin{equation}
+  w_{\mathrm{sub}}(v)
+  =
+  \frac{p_0(v)}{p_0(v) + 0.0015} \cdot \frac{0.045}{p_0(v) + 0.045}.
+  \label{eq:wsub}
+\end{equation}
+
+\paragraph{Causal leaky prefix-error gate (Stage~13).}
+To bridge the $10\text{--}50$-token lag between an erroneous token $\tau$ and the next clause-boundary revision fork, accumulate strictly causal solution discrepancy $e_\tau = \mathrm{ReLU}(\log q_{\mathrm{dummy}}(y_\tau) - \log q_{\mathrm{true}}(y_\tau) - \delta)\,g_{\mathrm{fork}}(\tau)$ ($E_0 = 0$, $\gamma = 0.985$, half-life $\approx 46$ tokens):
+\begin{equation}
+  E_t = \gamma\,E_{t-1} + e_{t-1},
+  \qquad
+  g_{\mathrm{err}}(t) = \sigma\!\left(\frac{E_t - \theta_{\mathrm{err}}}{\tau_e}\right).
+  \label{eq:prefix-err}
+\end{equation}

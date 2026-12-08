@@ -4,14 +4,44 @@
 \subsection{Orthogonal Cap vs.\ Behavior Decomposition and Predictive Trade-Off Law}
 \label{subsec:q1}
 
+\begin{takeaway}
+\textbf{Orthogonal subspaces explain the $2\times 2$ factorial and predict held-out runs within $<1.0\,\text{pp}$.}
+In \texttt{Qwen3-1.7B} 32k AIME evaluations, \bmqb{}~25 splits strictly orthogonally into $\Wcap$ ($43\%$, anti-closure, $d_{\mathrm{dbt}} = -0.069$, $40.7\%$ \fadefour{}) and $\Wbeh$ ($57\%$, pure epistemic verification, $d_{\mathrm{dbt}} = +0.470$, $7.1\%$ \fadefour{}).
+The pre-registered bivariate law (\Cref{eq:bivariate}) predicts unseen Stage~11 runs within $<1.0\,\text{pp}$ on \firstcand{} and $<1.8\,\text{pp}$ on stalls, while causally increasing $\bbeh$ monotonically drives \fixrate{}: $12.6\%$ (\texttt{11a}) $\to 12.8\%$ (\texttt{10d}) $\to 15.5\%$ (\texttt{11b}) $\to 18.9\%$ (\texttt{11h}).
+\end{takeaway}
+
 \subsection{Strict Rank-2 Subspace Bottleneck Across Model Scales}
 \label{subsec:q2}
+
+\begin{takeaway}
+\textbf{Per-module rank reduction monotonically improves reasoning on \texttt{Qwen3-1.7B} and \texttt{Qwen3-4B}.}
+Holding $(\acap, \bbeh)$ in the same Pareto region on \texttt{Qwen3-1.7B}, accuracy rises monotonically from rank-8 (\texttt{11h}, $50.9\%$) $\to$ rank-4 (\texttt{11b}, $52.4\%$) $\to$ strict rank-2 (\texttt{12f}, $54.5\%$; \texttt{6b}, $56.6\%$).
+On \texttt{Qwen3-4B}, the identical zero-training $\mathcal{P}_{2,\mathrm{fade}}$ projection lifts accuracy from $66.6\%$ (base) and $69.0\%$ (raw capped~30) to \textbf{$74.5\%$} ($+7.9\,\text{pp}$ $[+2.4, +13.3]$; stalls $16.3\% \to 10.9\%$, \fixrate{} $27.1\% \to 38.6\%$, $\keptrate{} = 100.0\%$).
+\end{takeaway}
 
 \subsection{Matching Capped \bmqb{} With Zero KL Cap and Zero Word Lists}
 \label{subsec:q3}
 
+\begin{takeaway}
+\textbf{Cap-free, word-list-free fork anti-imitation matches capped \bmqb{}~25.}
+Fork-gated plausible anti-imitation with canonical rank-2 negation (\texttt{10d}) achieves \textbf{$55.9\%$ pooled accuracy} ($N = 928$ rollouts; $+9.2\,\text{pp}$ $[+2.8, +15.5]$ vs.\ base; $-0.5\,\text{pp}$ vs.\ \bmqb{}~25), matching \firstcand{} ($63.6\%$ vs.\ $63.7\%$) at lower stalls ($16.8\%$ vs.\ $18.0\%$).
+Composing orthogonal sub-head epistemic lift (\Cref{eq:wsub}) in strict rank-2 reaches $66.3\%$ \firstcand{} (\texttt{12a}) or cuts stalls to $14.4\%$ at $55.0\%$ accuracy (\texttt{12g}).
+\end{takeaway}
+
 \subsection{Zero-Solution Self-Distillation and the Skill Sign-Inversion Criterion}
 \label{subsec:q4}
 
+\begin{takeaway}
+\textbf{Zero-solution self-distillation reaches $56.0\%$ accuracy and a record $67.6\%$ \firstcand{}.}
+Replacing ground-truth solutions entirely with eight generic domain strategy cards (zero solutions read), self-denoised top-2 \texttt{12e} achieves \textbf{$56.0\%$ accuracy} ($+9.1\,\text{pp}$ $[+1.6, +16.7]$ vs.\ base), \textbf{$67.6\%$ \firstcand{}}, $99.2\%$ \keptrate{}, and \textbf{$0.0\%$ loops} ($0/464$).
+This proves that standard capped OPSD extracts generic anti-closure rather than solution knowledge, while \texttt{11e} vs.\ cap-free \texttt{11f} ($48.7\%$, $7.5\%$ stalls) empirically confirms \Cref{prop:skill-inversion}.
+\end{takeaway}
+
 \subsection{Where Worked Solutions Uniquely Help: Causal Prefix-Error Verification}
 \label{subsec:q5}
+
+\begin{takeaway}
+\textbf{Only the actual solution can trigger post-error self-correction.}
+Zero-solution \texttt{12e}'s lone deficit is $\fixrate{} = 6.6\%$ vs.\ $18.1\%$ in \bmqb{}~25 ($-3.2\,\text{pp}$ Shapley loss): without $y^\star$, a teacher cannot tell when the student's prefix is mathematically wrong.
+Causal leaky prefix-error gating (\Cref{eq:prefix-err}) targets this exact gap in Stage~13.
+\end{takeaway}
