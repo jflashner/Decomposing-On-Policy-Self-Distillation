@@ -1,24 +1,22 @@
 \section{Proofs of Theoretical Results}
 \label{app:proofs}
 
-\subsection{Proof of \Cref{prop:telescoping}}
-At $T = 1$ (general $T > 0$ rescales every logit gradient identically by $1/T$), write $s(v) = \exp(z_v)/Z$ so that $\frac{\partial \log s(u)}{\partial z_v} = \mathbf{1}[u = v] - s(v)$.
-Since $\ell(u) = q(u)\log q(u) - q(u)\log s(u)$, almost everywhere away from the measure-zero boundary $\ell(u) = c$:
-\begin{align*}
+\subsection{Derivation of Cap Sign-Reversal (\Cref{eq:grad-cap})}
+At $T = 1$, $s(v) = \exp(z_v)/Z$ gives $\frac{\partial \log s(u)}{\partial z_v} = \mathbf{1}[u = v] - s(v)$.
+Differentiating $\mathcal{L}_{\mathrm{cap}} = \sum_{u \in B} q(u)\log(q(u)/s(u)) + \sum_{u \notin B} c$ away from the measure-zero boundary $\ell(u) = c$:
+\begin{equation*}
   \frac{\partial \mathcal{L}_{\mathrm{cap}}}{\partial z_v}
-  &= -\sum_{u \in B} q(u)\bigl(\mathbf{1}[u = v] - s(v)\bigr) \\
-  &= Q_B\, s(v) - q(v)\,\mathbf{1}[v \in B].
-\end{align*}
-Setting $B = \mathcal{V}$ ($Q_B = 1$) gives $\mathbf{g}_{\mathrm{KL}}(v) = s(v) - q(v)$, and replacing $(q, B, Q_B)$ by $(q', B', Q'_{B'})$ yields $\mathbf{g}_{\mathrm{bmqb}}(v)$.
-Subtracting $\mathbf{g}_{\mathrm{KL}}$ from $\mathbf{g}_{\mathrm{cap}}$ gives $\Delta\mathbf{g}_{\mathrm{cap}}(v) = q(v)\mathbf{1}[v \in B^c] - (1 - Q_B)s(v)$, and $\Delta\mathbf{g}_{\mathrm{beh}} = \mathbf{g}_{\mathrm{bmqb}} - \mathbf{g}_{\mathrm{cap}}$ telescopes identically.
-For any $v \in B^c$, $\mathbf{1}[v \in B] = 0$, leaving $\mathbf{g}_{\mathrm{cap}}(v) = +Q_B\,s(v) > 0$. \hfill $\square$
+  = -\sum_{u \in B} q(u)\bigl(\mathbf{1}[u = v] - s(v)\bigr)
+  = Q_B\, s(v) - q(v)\,\mathbf{1}[v \in B].
+\end{equation*}
+For any capped spike $v \notin B$, $\mathbf{1}[v \in B] = 0$, leaving $+Q_B\, s(v) > 0$. \hfill $\square$
 
-\subsection{Proof of \Cref{lem:epistemic-blindness}}
-If $q(v) < s(v)$ with $q(v) \ge 0$, then $\ell(v) = q(v)\log(q(v)/s(v)) \le 0 < c$, so $v \in B$ identically and $\mathbf{g}_{\mathrm{cap}}(v) = Q_B\,s(v) - q(v) > 0$ whenever $q(v) < Q_B\,s(v)$.
-Under behavioral marginal reset with $q'(v) = s(v)$, $\ell'(v) = 0 < c$ ($v \in B'$), giving $\mathbf{g}_{\mathrm{bmqb}}(v) = -(1 - Q'_{B'})s(v) < 0$ whenever $B'^c \neq \emptyset$. \hfill $\square$
+\subsection{Derivation of Epistemic Blindness and Reset Sign Flip (\Cref{eq:beh-flip})}
+Whenever $q(v) < s(v)$, $\ell(v) = q(v)\log(q(v)/s(v)) \le 0 < c$, so $v \in B$ identically and $g_{\mathrm{cap}}(v) = Q_B\,s(v) - q(v) > 0$ whenever $q(v) < Q_B\,s(v)$.
+Resetting $q'(v) = s(v)$ gives $\ell'(v) = 0 < c$ ($v \in B'$) and $g_{\mathrm{reset}}(v) = Q'_{B'}s(v) - s(v) = -(1 - Q'_{B'})s(v) < 0$ whenever $Q'_{B'} < 1$. \hfill $\square$
 
-\subsection{Proof of \Cref{prop:skill-inversion}}
-Substituting $q_g(v) = \rho\,s(v)$ ($\rho > 1$) gives $\ell(v) = q_g(v)\log\rho > c \iff q_g(v) > c / \log\rho$, placing $v \in B^c$ where \Cref{prop:telescoping} yields $+Q_B\,s(v) > 0$. \hfill $\square$
+\subsection{Derivation of Reusable Skill Sign-Inversion (\Cref{eq:skill-inv})}
+Substituting $q_g(v) = \rho\, s(v)$ ($\rho > 1$) yields $\ell(v) = q_g(v)\log\rho > c \iff q_g(v) > c / \log\rho$, placing $v \notin B$ where the cap flips the gradient to $+Q_B\,s(v) > 0$. \hfill $\square$
 
 \section{Experimental Details and Hyperparameters}
 \label{app:details}

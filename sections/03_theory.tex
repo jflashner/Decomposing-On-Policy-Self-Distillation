@@ -4,86 +4,64 @@
 \subsection{Setup and Four-Factor Reasoning Accounting}
 \label{subsec:accounting}
 
-At position $t$ along a student rollout $y \sim p_\theta(\cdot \mid x)$, let $s(v) = \operatorname{softmax}(\mathbf{z}/T)_v$ denote the student next-token distribution and $q(v) = p_{\theta_0}(v \mid x, c_{\mathrm{priv}}, y_{<t})$ the frozen privileged teacher conditioned on context $c_{\mathrm{priv}}$ (a worked solution $y^\star$, an in-batch mismatched solution $y_{\mathrm{dummy}}$, or an answer-free strategy card).
-Decomposing every 32k-token evaluation trajectory into non-termination stalls ($S$), first-candidate accuracy (\firstcand{}), retention (\keptrate{}), and post-error self-correction (\fixrate{}) yields the exact accounting identity:
+Every long-horizon reasoning rollout can be broken into four plain outcomes: whether the model runs out of tokens before giving an answer (\emph{Stalls}), whether its first answer is right (\emph{First-Try}), whether it keeps a right first answer (\emph{Kept}, $\approx 98\%$), and whether it catches and fixes a wrong first answer (\emph{Self-Fix}):
 \begin{equation}
   \mathrm{Acc}
-  =
-  (1 - S)\bigl[\firstcand{}\!\cdot\!\keptrate{} + (1 - \firstcand{})\!\cdot\!\fixrate{}\bigr].
+  = (1 - S)\bigl[\mathrm{FirstTry}\!\cdot\!\mathrm{Kept} + (1 - \mathrm{FirstTry})\!\cdot\!\mathrm{SelfFix}\bigr].
   \label{eq:accounting}
 \end{equation}
+
+\begin{takeaway}
+\textbf{Accuracy is a balance of persistence, first-try quality, and self-correction.}
+Pushing a model to think longer can raise first-try accuracy, but if it simultaneously causes more stalls or erodes self-fixing, overall accuracy falls.
+\end{takeaway}
 
 \subsection{Three-Regime Gradient Split and Cap Sign-Reversal}
 \label{subsec:telescoping}
 
-Let $\ell(v) = q(v)\log\frac{q(v)}{s(v)}$ be the per-entry forward-KL summand.
-Capped OPSD clamps each entry at $c = 0.05$:
-\begin{equation}
-  \mathcal{L}_{\mathrm{cap}} = \sum_{v \in \mathcal{V}} \min\!\bigl(\ell(v),\, c\bigr),
-  \label{eq:lcap}
-\end{equation}
-with uncapped set $B = \{v : \ell(v) \le c\}$, clamped set $B^c = \mathcal{V} \setminus B$, and uncapped teacher mass $Q_B = \sum_{v \in B} q(v) \in [0, 1]$.
-Under behavioral marginal reset (\bmqb{}) over disjoint discourse/epistemic token groups $\{G_m\}_{m=1}^M$, the reset teacher $q'$ rescales each group to satisfy $\sum_{v \in G_m} q'(v) = \sum_{v \in G_m} s(v)$, with uncapped set $B'$, mass $Q'_{B'} = \sum_{v \in B'} q'(v)$, and loss $\mathcal{L}_{\mathrm{bmqb}} = \sum_v \min(\ell'(v), c)$.
-
-\begin{proposition}[Three-Regime Partition and Exact Telescoping Gradient Split]
-\label{prop:telescoping}
-Up to the temperature factor $1/T$, the logit gradients of uncapped, capped, and \bmqb{}-capped forward-KL OPSD are
+Standard self-distillation nudges the student distribution $s(v)$ toward a privileged teacher $q(v)$ that sees the worked solution.
+Capping each word's KL loss term $\ell(v) = q(v)\log(q(v)/s(v))$ at $c = 0.05$ yields the exact update gradient (with $B = \{v : \ell(v) \le 0.05\}$ and uncapped mass $Q_B = \sum_{v \in B} q(v)$):
 \begin{align}
-  \mathbf{g}_{\mathrm{KL}}(v) &= s(v) - q(v), \nonumber\\
-  \mathbf{g}_{\mathrm{cap}}(v) &= Q_B\, s(v) - q(v)\,\mathbf{1}[v \in B], \label{eq:grad-cap}\\
-  \mathbf{g}_{\mathrm{bmqb}}(v) &= Q'_{B'}\, s(v) - q'(v)\,\mathbf{1}[v \in B']. \nonumber
+  g_{\mathrm{cap}}(v) &= Q_B\, s(v) - q(v)\,\mathbf{1}[v \in B], \nonumber\\
+  v \notin B &\implies g_{\mathrm{cap}}(v) = +Q_B\, s(v) > 0.
+  \label{eq:grad-cap}
 \end{align}
-Hence $\mathbf{g}_{\mathrm{bmqb}}$ admits the exact telescoping decomposition
-\begin{equation}
-  \mathbf{g}_{\mathrm{bmqb}}(v)
-  =
-  \underbrace{\mathbf{g}_{\mathrm{KL}}(v)}_{\text{\ImitOp{}}}
-  + \underbrace{\Delta\mathbf{g}_{\mathrm{cap}}(v)}_{\text{\CapOp{} anti-imit.}}
-  + \underbrace{\Delta\mathbf{g}_{\mathrm{beh}}(v)}_{\text{\BehOp{} reset}},
-  \label{eq:telescoping}
-\end{equation}
-where $\Delta\mathbf{g}_{\mathrm{cap}}(v) = q(v)\mathbf{1}[v \in B^c] - (1 - Q_B)s(v)$ and $\Delta\mathbf{g}_{\mathrm{beh}}(v) = (Q'_{B'} - Q_B)s(v) - q'(v)\mathbf{1}[v \in B'] + q(v)\mathbf{1}[v \in B]$.
-For every clamped spike $v \in B^c$, $\mathbf{g}_{\mathrm{cap}}(v) = +Q_B\,s(v) > 0$: gradient descent \emph{reverses sign} and actively pushes down $s(v)$ despite $q(v) > s(v)$.
-\end{proposition}
 
 \begin{takeaway}
-\textbf{Capped OPSD is a hidden anti-imitator.}
-Clamping per-entry KL at $c = 0.05$ does not merely damp outlier gradients---it eliminates the attractive pull $-q(v)$ on high-surprisal teacher spikes ($v \in B^c$), flipping the gradient sign to $+Q_B s(v) > 0$ and repelling confident teacher prose and premature closures (\texttt{"."}, \texttt{" So"}, \texttt{" the"}, \texttt{\textbackslash boxed}).
+\textbf{The $0.05$ KL cap secretly turns imitation into anti-imitation.}
+A teacher that already sees the solution acts like an overconfident ``knower'' that skips hesitation and rushes to conclude; imitating it directly drops \texttt{Qwen3-1.7B} AIME accuracy from $46.9\%$ to $38.8\%$.
+Whenever the teacher spikes sharply above the student ($v \notin B$), capping cuts off its pull and \emph{flips the gradient sign}---actively pushing the student \emph{away} from premature conclusions and jumping accuracy to $52.4\%$.
 \end{takeaway}
 
 \subsection{Epistemic Blindness of the Cap and Behavioral Sign Flip}
 \label{subsec:epistemic-blindness}
 
-\begin{lemma}[Epistemic Blindness of the Cap and Behavioral Sign Flip]
-\label{lem:epistemic-blindness}
-Let $c > 0$. For any token $v$ suppressed by the privileged teacher ($q(v) < s(v)$), $\ell(v) = q(v)\log\frac{q(v)}{s(v)} < 0 < c$, so $v \in B$ identically: the cap \emph{never} triggers on $v$.
-Moreover:
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item Under cap-only OPSD, whenever $q(v) < Q_B\,s(v)$, $\mathbf{g}_{\mathrm{cap}}(v) = Q_B\,s(v) - q(v) > 0$, actively \emph{eroding} $s(v)$.
-  \item Under behavioral marginal reset with $q'(v) = s(v)$, $\ell'(v) = 0 < c$ ($v \in B'$), and whenever $B'^c \neq \emptyset$ the gradient flips strictly negative:
-  \begin{equation}
-    \mathbf{g}_{\mathrm{bmqb}}(v) = -(1 - Q'_{B'})\,s(v) < 0.
-    \label{eq:beh-flip}
-  \end{equation}
-\end{enumerate}
-\end{lemma}
+Self-checking words like \texttt{"Wait"}, \texttt{"maybe"}, and \texttt{"?"} are \emph{less} likely under the solution-seeing teacher than under the student ($q(v) < s(v)$).
+Because their per-token loss is negative, the $0.05$ cap never fires on them---whereas resetting the teacher's total probability on doubt words back to the student ($q'(v) = s(v)$) flips their gradient sign:
+\begin{align}
+  q(v) < s(v) &\implies \ell(v) < 0 < 0.05 \quad (\text{cap never fires}), \nonumber\\
+  g_{\mathrm{reset}}(v) &= -(1 - Q'_{B'})\,s(v) < 0.
+  \label{eq:beh-flip}
+\end{align}
 
 \begin{takeaway}
-\textbf{KL capping is blind to epistemic erosion.}
-Because low-mass epistemic revision openers (\texttt{" Wait"}, \texttt{" maybe"}, \texttt{"?"}) have $q(v) < s(v) \implies \ell(v) < 0 < c$, cap-only OPSD erodes self-correction (\fixrate{}: $11.2\% \to 4.2\%$).
-Marginal reset alone ($Q'_{B'} = 1$) gives zero lift, whereas combining reset with the cap converts clipped teacher disagreement $(1 - Q'_{B'})$ into a strictly positive verification lift.
+\textbf{Capping alone erodes self-correction; resetting doubt words turns the cap into a verification boost.}
+Because the $0.05$ cap never triggers on doubt words, cap-only training steadily erodes self-fixing ($11.2\% \to 4.2\%$).
+Resetting doubt words alone fails ($41.4\%$), but combining the reset with the cap ($1 - Q'_{B'} > 0$) actively lifts self-questioning words---raising self-fixing to $18.1\%$ and accuracy to $56.5\%$.
 \end{takeaway}
 
 \subsection{Solution-OPSD vs.\ Reusable Skill-OPSD Sign-Inversion}
 \label{subsec:skill-inversion}
 
-\begin{proposition}[Sign-Inversion Criterion for Reusable Skill Distillation]
-\label{prop:skill-inversion}
-Suppose a reusable skill context $g(x)$ elevates a transferable strategy token $v$ from $s(v)$ to $q_g(v) = \rho\,s(v)$ with lift ratio $\rho > 1$.
-Whenever $q_g(v) > c / \log\rho$, we have $\ell(v) = q_g(v)\log\rho > c$ ($v \in B^c$), so capped OPSD reverses the gradient on $v$ and drives $p_\theta$ \emph{away} from the matched skill teacher $q_g$.
-\end{proposition}
+If a teacher instead conditions on a \emph{reusable} math strategy (with no answer) that boosts a helpful token by a factor $\rho > 1$, the cap flips its sign whenever:
+\begin{equation}
+  q_g(v) = \rho\, s(v) > \frac{0.05}{\log\rho}
+  \;\implies\;
+  g_{\mathrm{cap}}(v) > 0 \;\;\text{(repels skill)}.
+  \label{eq:skill-inv}
+\end{equation}
 
 \begin{takeaway}
-\textbf{The $0.05$ cap helps answer-telepathy teachers by accident, but breaks reusable skill transfer.}
-On answer-free mathematical strategy cards, $c = 0.05$ clips and sign-reverses $94.9\%$ of genuine strategy-advantage mass, causing KL to the matched strategy card to \emph{increase} during training ($0.051 \to 0.056$).
+\textbf{The $0.05$ cap helps by accident on worked solutions, but breaks reusable skill learning.}
+On answer-free strategy cards, the $0.05$ cap clips and reverses $94.9\%$ of genuine strategy-advantage mass, driving the student \emph{away} from the matched strategy during training.
 \end{takeaway}
